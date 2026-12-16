@@ -1,4 +1,3 @@
-# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
 # SPDX-License-Identifier: BSD-3-Clause
 # Source provenance is documented in THIRD_PARTY_NOTICES.md.
 
@@ -184,7 +183,7 @@ class TestMultipleModelsOptimizersLosses(unittest.TestCase):
                             self.assertTrue(torch.allclose(model, reference))
                             self.assertTrue(torch.allclose(model, master.to(model.dtype)))
 
-                        if opt_level == "O1":
+                        if opt_level != "O0":
                             _amp_state.handle._deactivate()
 
     @unittest.skipIf(disabled, "amp_C is unavailable")
@@ -345,7 +344,7 @@ class TestMultipleModelsOptimizersLosses(unittest.TestCase):
                               self.assertTrue(torch.allclose(model, reference))
                               self.assertTrue(torch.allclose(model, master.to(model.dtype)))
 
-                          if opt_level == "O1":
+                          if opt_level != "O0":
                               _amp_state.handle._deactivate()
 
     @unittest.skipIf(disabled, "amp_C is unavailable")
@@ -540,7 +539,7 @@ class TestMultipleModelsOptimizersLosses(unittest.TestCase):
                             self.assertTrue(torch.allclose(model, reference))
                             self.assertTrue(torch.allclose(model, master.to(model.dtype)))
 
-                        if opt_level == "O1":
+                        if opt_level != "O0":
                             _amp_state.handle._deactivate()
 
     @unittest.skipIf(disabled, "amp_C is unavailable")
@@ -790,7 +789,7 @@ class TestMultipleModelsOptimizersLosses(unittest.TestCase):
                               self.assertTrue(torch.allclose(model, reference))
                               self.assertTrue(torch.allclose(model, master.to(model.dtype)))
 
-                          if opt_level == "O1":
+                          if opt_level != "O0":
                               _amp_state.handle._deactivate()
 
 if __name__ == '__main__':

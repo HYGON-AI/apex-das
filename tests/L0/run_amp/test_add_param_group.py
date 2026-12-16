@@ -1,4 +1,3 @@
-# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
 # SPDX-License-Identifier: BSD-3-Clause
 # Source provenance is documented in THIRD_PARTY_NOTICES.md.
 
@@ -15,7 +14,7 @@ import torch.nn.functional as F
 from torch.nn import Parameter
 
 from utils import common_init, HALF, FLOAT,\
-    ALWAYS_HALF, ALWAYS_FLOAT, MATCH_INPUT
+    ALWAYS_HALF, ALWAYS_FLOAT, MATCH_INPUT, common_reset
 
 class MyModel(torch.nn.Module):
     def __init__(self, unique, dtype=torch.float16):
@@ -41,7 +40,7 @@ class TestAddParamGroup(unittest.TestCase):
         common_init(self)
 
     def tearDown(self):
-        pass
+        common_reset(self)
 
     def zero_grad(self, models, optimizer, how_to_zero):
         if how_to_zero == "none":
@@ -158,6 +157,8 @@ class TestAddParamGroup(unittest.TestCase):
                                       "opt_level = {}, how_to_zero = {}, zero_before_add = {}".format(
                                       opt_level, how_to_zero, zero_before_add))
 
+                  if opt_level != "O0":
+                    _amp_state.handle._deactivate()
 
 if __name__ == '__main__':
     unittest.main()

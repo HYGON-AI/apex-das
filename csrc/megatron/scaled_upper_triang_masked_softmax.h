@@ -1,6 +1,6 @@
 /* coding=utf-8
  * Copyright (c) 2021, NVIDIA CORPORATION.  All rights reserved.
- * Modifications Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+ * Modifications Copyright (c) 2025-2026 Hygon Information Technology Co., Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,6 +23,7 @@
 #include <limits>
 #include <stdint.h>
 #include <c10/macros/Macros.h>
+#include <ATen/cuda/CUDAContext.h>
 
 namespace {
 
@@ -351,7 +352,7 @@ void dispatch_scaled_upper_triang_masked_softmax_forward(
         int batch_count = attn_batches * seq_len;
 
         // This value must match the WARP_SIZE constexpr value computed inside softmax_warp_forward.
-        int warp_size = (next_power_of_two < C10_WARP_SIZE) ? next_power_of_two : C10_WARP_SIZE;
+        int warp_size = (next_power_of_two < at::cuda::warp_size()) ? next_power_of_two : at::cuda::warp_size();
 
         // This value must match the WARP_BATCH constexpr value computed inside softmax_warp_forward.
         int batches_per_warp = (next_power_of_two <= 128) ? 2 : 1;
@@ -455,7 +456,7 @@ void dispatch_scaled_upper_triang_masked_softmax_backward(
         int batch_count = attn_batches * seq_len;
 
         // This value must match the WARP_SIZE constexpr value computed inside softmax_warp_backward.
-        int warp_size = (next_power_of_two < C10_WARP_SIZE) ? next_power_of_two : C10_WARP_SIZE;
+        int warp_size = (next_power_of_two < at::cuda::warp_size()) ? next_power_of_two : at::cuda::warp_size();
 
         // This value must match the WARP_BATCH constexpr value computed inside softmax_warp_backward.
         int batches_per_warp = (next_power_of_two <= 128) ? 2 : 1;
