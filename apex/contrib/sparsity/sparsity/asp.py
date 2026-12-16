@@ -167,7 +167,7 @@ class ASP:
 
         for module_type in whitelist:
             assert module_type in sparse_parameter_list, (
-                "Module %s :: Don't know how to sparsify module." % module.dtype()
+                "Module %s :: Don't know how to sparsify module." % module_type
             )
 
         # find all sparse modules, extract sparse parameters and decorate
