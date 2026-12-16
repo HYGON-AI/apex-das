@@ -248,6 +248,10 @@ at::Tensor layer_norm_gradient(
     double epsilon,
     bool memory_efficient) {
   CHECK_INPUT(dout);
+  if (mean_.has_value()) {
+    const auto& mean = mean_.value();
+    CHECK_INPUT(mean);
+  }
   CHECK_INPUT(invvar);
   CHECK_INPUT(input_or_output);
   int n1,n2;
@@ -280,6 +284,10 @@ std::vector<at::Tensor> layer_norm_gradient_affine(
     double epsilon,
     bool memory_efficient) {
   CHECK_INPUT(dout);
+  if (mean_.has_value()) {
+    const auto& mean = mean_.value();
+    CHECK_INPUT(mean);
+  }
   CHECK_INPUT(invvar);
   CHECK_INPUT(input_or_output);
   CHECK_INPUT(gamma);
