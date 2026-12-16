@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 #parse the arguments
 JIT_CONDITION="$2"
 

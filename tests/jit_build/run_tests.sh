@@ -1,3 +1,4 @@
+#!/bin/sh
 #parse the arguments
 JIT_CONDITION="$2"
 echo "JIT_CONDITION $JIT_CONDITION"

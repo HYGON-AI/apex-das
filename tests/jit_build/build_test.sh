@@ -1,3 +1,4 @@
+#!/bin/sh
 #parse the arguments
 JIT_CONDITION="$2"
 
