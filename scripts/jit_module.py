@@ -124,7 +124,7 @@ class JitModule:
 
     def create_builder(self, module_name):
         #Interactively prompt for builder details and create the builder module.
-        if_cuda_module = input("Is this a CUDA module? (Y/n) ").strip() or "y"
+        if_cuda_module = input("Is this a CUDA module? (Y/n) ").strip().lower() or "y"
         sources = input("Enter the sources (comma separated). Press Enter to skip ").strip()
 
 
@@ -148,10 +148,12 @@ class JitModule:
 
         include_paths = []
         for source in sources_list:
-            if "csrc" in source and "csrc" not in include_paths:
-                include_paths.append("csrc")
-            elif "contrib/csrc" in source and "contrib/csrc" not in include_paths:
-                include_paths.append("contrib/csrc")
+            source = os.path.normpath(source.strip())
+            for root in ("contrib/csrc", "csrc"):
+                if source.startswith((root + "/", "apex/" + root + "/")):
+                    if root not in include_paths:
+                        include_paths.append(root)
+                    break
         include_paths_string = "[" + ",".join(["'" + path.strip() + "'" for path in include_paths]) + "]"
 
         with open(os.path.join(self.op_builder_folder, f"{module_name}.py"), "w") as f:
@@ -218,11 +220,11 @@ class JitModule:
         module_name = self.get_module_name(builder_name)
         if module_name is None:
             print(f"Module name for builder {builder_name} not found")
-            return
+            return False
 
-        #if the loader module does not exist, create it
-        if not self.check_if_loader_module_exists(builder_name):
+        if not self.check_if_loader_module_exists(module_name):
             self.create_loader(builder_name)
+        return True
 
 
 def main():
@@ -235,8 +237,9 @@ def main():
         print("No module name provided.")
         sys.exit(1)
     success = jit_module.add_jit_module(module_name)
-    if success:
-        print("JIT module added")
+    if not success:
+        sys.exit(1)
+    print("JIT module added")
 
 if __name__ == "__main__":
     main()

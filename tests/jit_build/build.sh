@@ -1,12 +1,17 @@
 #!/bin/sh
-#parse the arguments
-JIT_CONDITION="$2"
+set -e
+
+JIT_CONDITION="${2:-}"
+case "$JIT_CONDITION" in
+    [1-9]|1[0-3]) ;;
+    *) echo "Usage: $0 condition <1-13>" >&2; exit 2 ;;
+esac
 echo "JIT_CONDITION $JIT_CONDITION"
 
 echo $(pwd)
 
-git checkout Refactor_build
-git submodule update --init --recursive 
+# Test the checked-out revision, including local fixes.
+git submodule update --init --recursive
 
 # uninstall apex 
 pip uninstall apex -y
@@ -40,6 +45,7 @@ elif [ "$JIT_CONDITION" = "8" ]; then
     pip install dist/apex-*.whl 
 elif [ "$JIT_CONDITION" = "9" ]; then
     APEX_BUILD_CPP_OPS=1 python -m build --wheel --no-isolation .
+    pip install dist/apex-*.whl
 elif [ "$JIT_CONDITION" = "10" ]; then
     APEX_BUILD_CUDA_OPS=1 python -m build --wheel --no-isolation .
     pip install dist/apex-*.whl 

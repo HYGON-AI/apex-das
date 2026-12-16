@@ -8,7 +8,7 @@ LOG_FILE=results_jit_unit_test${JIT_CONDITION}.log
 LOG_FILE2=results_jit_unit_test${JIT_CONDITION}c.log
 
 cd tests/L0 
-PYTHONUNBUFFERED=1 sh run_rocm.sh 2>&1 | tee ../../$LOG_FILE
+PYTHONUNBUFFERED=1 sh run_rocm.sh 2>&1 | tee "../../$LOG_FILE"
 cd ../../
 
 cd apex/contrib/test
@@ -22,9 +22,9 @@ sh unit_test.sh 2>&1 | tee -a ../../../$LOG_FILE2
 cd ../../../
 
 #explicitly load the builder and build the remaining extensions
-python tests/jit_build/load_extra_extensions.py 2>&1 | tee $LOG_FILE
+python tests/jit_build/load_extra_extensions.py 2>&1 | tee "results_jit_unit_test${JIT_CONDITION}_extensions.log"
 
-FAILED_TESTS=$(python tests/jit_build/count_failed_unit_tests.py $LOG_FILE)
+FAILED_TESTS=$(python tests/jit_build/count_failed_unit_tests.py "$LOG_FILE")
 FAILED_TESTS2=$(python tests/jit_build/count_failed_unit_tests.py $LOG_FILE2)
 BUILT_SO_COUNT=$(python tests/jit_build/count_built_so.py)
 TORCH_EXTENSIONS_COUNT=$(python tests/jit_build/count_torch_extensions.py)

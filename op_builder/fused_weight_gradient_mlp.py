@@ -38,5 +38,6 @@ class FusedWeightGradientMlpCudaBuilder(CUDAOpBuilder):
                     '--expt-relaxed-constexpr',
                     '--expt-extended-lambda',
                     "--use_fast_math"
-                ]) + self.compute_capability_args()
+                ])
+            nvcc_flags.extend(self.compute_capability_args())
         return nvcc_flags
