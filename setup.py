@@ -4,7 +4,7 @@
 
 import torch
 from torch.utils.cpp_extension import BuildExtension, CppExtension, CUDAExtension, CUDA_HOME, ROCM_HOME, load
-from setuptools import setup, find_packages
+from setuptools import setup, find_packages, Distribution
 import subprocess
 import glob
 import sys
@@ -143,23 +143,6 @@ def get_apex_version():
         apex_version += "+" + os.getenv("DESIRED_CUDA")
     return apex_version
 
-def append_nvcc_threads(nvcc_extra_args):
-    _, bare_metal_major, bare_metal_minor = get_cuda_bare_metal_version(CUDA_HOME)
-    if int(bare_metal_major) >= 11 and int(bare_metal_minor) >= 2:
-        return nvcc_extra_args + ["--threads", "4"]
-    return nvcc_extra_args
-
-
-def check_cudnn_version_and_warn(global_option: str, required_cudnn_version: int) -> bool:
-    cudnn_available = torch.backends.cudnn.is_available()
-    cudnn_version = torch.backends.cudnn.version() if cudnn_available else None
-    if not (cudnn_available and (cudnn_version >= required_cudnn_version)):
-        warnings.warn(
-            f"Skip `{global_option}` as it requires cuDNN {required_cudnn_version} or later, "
-            f"but {'cuDNN is not available' if not cudnn_available else cudnn_version}"
-        )
-        return False
-    return True
 
 print("\n\ntorch.__version__  = {}\n\n".format(torch.__version__))
 TORCH_MAJOR = int(torch.__version__.split('.')[0])
@@ -187,6 +170,10 @@ def get_macros_and_flags():
             nvcc_flags = []
         else:
             define_macros += [("WITH_CUDA", None)]
+            if NVCC_FLAGS is None:
+                nvcc_flags = []
+            else:
+                nvcc_flags = nvcc_flags.split(" ")
 
     return define_macros
 

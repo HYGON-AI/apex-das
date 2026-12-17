@@ -10,7 +10,8 @@ from torch.nn import Parameter
 
 from apex import amp
 from apex.parallel.LARC import LARC
-from utils import common_init
+from utils import common_init, common_reset
+from apex.amp import _amp_state
 
 
 class MyModel(torch.nn.Module):
@@ -30,7 +31,7 @@ class TestLARC(unittest.TestCase):
         common_init(self)
 
     def tearDown(self):
-        pass
+        common_reset(self)
 
     def test_larc_mixed_precision(self):
         for opt_level in ["O0", "O1", "O2", "O3"]:
@@ -51,6 +52,10 @@ class TestLARC(unittest.TestCase):
             with amp.scale_loss(loss, optimizer) as scaled_loss:
                 scaled_loss.backward()
             optimizer.step()
+
+            if opt_level != "O0":
+                _amp_state.handle._deactivate()
+
 
 
 if __name__ == "__main__":

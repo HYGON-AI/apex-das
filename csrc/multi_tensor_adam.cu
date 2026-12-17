@@ -514,3 +514,4 @@ void multi_tensor_adam_capturable_master_cuda(
   AT_CUDA_CHECK(cudaGetLastError());
 
 }
+

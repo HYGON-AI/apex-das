@@ -6,7 +6,6 @@ docs/build
 *~
 __pycache__
 .vscode
-.claude/
 
 # Copied from https://raw.githubusercontent.com/github/gitignore/master/Python.gitignore
 # Byte-compiled / optimized / DLL files
@@ -151,3 +150,5 @@ cython_debug/
 *_hip.*
 *hip* 
 !README_HIP.md
+#file temporarily created for build process
+apex/git_version_info_installed.py

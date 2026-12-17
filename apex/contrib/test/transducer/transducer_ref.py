@@ -112,3 +112,4 @@ def transducer_joint_reference(f, g, h_grad, f_len, g_len, pack_output, relu, dr
     h_packed = torch.cat(list_to_pack)
     return h_packed, f.grad, g.grad
 
+
