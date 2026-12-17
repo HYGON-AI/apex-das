@@ -1,26 +1,18 @@
 #!/usr/bin/env bash
-#parse the arguments
-JIT_CONDITION="$2"
+set -euo pipefail
 
-echo $(pwd)
+# Run the checkout containing this script, even when invoked from another directory.
+cd "$(dirname -- "$0")/../../.."
+JIT_CONDITION="${2:-}"
+sh tests/jit_build/build.sh condition "$JIT_CONDITION"
 
-WORKSPACE_DIR=/myworkspace
-mkdir -p $WORKSPACE_DIR 
+# pipefail preserves the test exit status even if tail succeeds.
+TEST_RESULTS=$(bash -eo pipefail tests/jit_build/run_tests.sh condition "$JIT_CONDITION" | tail -n 1)
+if [[ ! $TEST_RESULTS =~ ^[0-9]+([[:space:]]+[0-9]+){3}$ ]]; then
+    echo "Invalid JIT test results for condition $JIT_CONDITION: $TEST_RESULTS" >&2
+    exit 1
+fi
 
-cd $WORKSPACE_DIR  
-git clone https://github.com/rocm/apex.git --recursive 
-cd apex 
-git checkout Refactor_build
-git submodule update --init --recursive 
-
-sh tests/jit_build/build.sh "condition" $JIT_CONDITION
-
-# Capture the output from run_tests.sh
-TEST_RESULTS=$(sh tests/jit_build/run_tests.sh "condition" $JIT_CONDITION | tail -1)
-
-# Parse the returned values
-read FAILED_TESTS FAILED_TESTS2 BUILT_SO_COUNT TORCH_EXTENSIONS_COUNT <<< "$TEST_RESULTS"
-
-MULTIPLE_RESULTS_FILE="../results_jit_unit_test.csv"
-#echo "condition,failed unit tests" > "$MULTIPLE_RESULTS_FILE"
-echo "$JIT_CONDITION,$FAILED_TESTS,$FAILED_TESTS2,$BUILT_SO_COUNT,$TORCH_EXTENSIONS_COUNT" >> "$MULTIPLE_RESULTS_FILE"
+read -r FAILED_TESTS FAILED_TESTS2 BUILT_SO_COUNT TORCH_EXTENSIONS_COUNT <<< "$TEST_RESULTS"
+printf '%s,%s,%s,%s,%s\n' "$JIT_CONDITION" "$FAILED_TESTS" "$FAILED_TESTS2" \
+    "$BUILT_SO_COUNT" "$TORCH_EXTENSIONS_COUNT" >> ../results_jit_unit_test.csv

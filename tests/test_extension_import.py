@@ -148,8 +148,8 @@ class TestExtensionImport(unittest.TestCase):
             ], capture_output=True, text=True, timeout=30, env=env)
             print ("result.stdout", result.stdout, result.stderr)
             # Check if subprocess completed successfully
-            if result.returncode != 0 and "Error" in result.stderr:
-                return False, result.stderr
+            if result.returncode != 0:
+                return False, result.stderr.strip() or f"Process exited with code {result.returncode}"
             else:
                 return True, ""
                 
@@ -178,8 +178,8 @@ class TestExtensionImport(unittest.TestCase):
             ], capture_output=True, text=True, timeout=timeout, env=env)
             print ("result.stdout", result.stdout, result.stderr)
             # Check if subprocess completed successfully
-            if result.returncode != 0 and "Error" in result.stderr:
-                return False, result.stderr
+            if result.returncode != 0:
+                return False, result.stderr.strip() or f"Process exited with code {result.returncode}"
             else:
                 return True, ""
                 
@@ -213,7 +213,6 @@ class TestExtensionImport(unittest.TestCase):
                     success, error_message = self.check_extension_import(extension, env)
                 else:
                     success, error_message = self.check_jit_extension_import(extension, env)
-                #self.assertTrue(success, f"Failed to import extension: {extension}")
                 results.append((extension, success, error_message))
 
         # Sort results by success status (True first, then False)

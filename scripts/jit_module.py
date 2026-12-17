@@ -124,11 +124,14 @@ class JitModule:
 
     def create_builder(self, module_name):
         #Interactively prompt for builder details and create the builder module.
-        if_cuda_module = input("Is this a CUDA module? (Y/n) ").strip().lower() or "y"
+        while True:
+            answer = input("Is this a CUDA module? (Y/n) ").strip().lower() or "y"
+            if answer in {"y", "yes", "n", "no"}:
+                break
+            print("Please answer yes or no.")
         sources = input("Enter the sources (comma separated). Press Enter to skip ").strip()
 
-
-        if if_cuda_module == "y":
+        if answer in {"y", "yes"}:
             class_name = "CUDAOpBuilder"
             include_flag = "APEX_BUILD_CUDA_OPS"
         else:
@@ -157,10 +160,7 @@ class JitModule:
         include_paths_string = "[" + ",".join(["'" + path.strip() + "'" for path in include_paths]) + "]"
 
         with open(os.path.join(self.op_builder_folder, f"{module_name}.py"), "w") as f:
-            if if_cuda_module == "y":
-                f.write(f"from .builder import CUDAOpBuilder\n")
-            else:
-                f.write(f"from .builder import CPUOpBuilder\n")
+            f.write(f"from .builder import {class_name}\n")
             f.write(f"\n")
             f.write(f"class {builder_class_name}({class_name}):\n")
             f.write(f"    # Required. The environment variable to indicate prebuilding the module when installing apex e.g. APEX_BUILD_FUSED_BIAS_SWIGLU for fused_bias_swiglu\n")

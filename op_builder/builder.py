@@ -391,7 +391,10 @@ class OpBuilder(ABC):
         finally:
             # Restore stderr file descriptor and close the stderr redirect file.
             if oldstderr is not None:
-                os.dup2(oldstderr, sys.stderr.fileno())
+                try:
+                    os.dup2(oldstderr, sys.stderr.fileno())
+                finally:
+                    os.close(oldstderr)
             if filestderr is not None:
                 filestderr.close()
 
