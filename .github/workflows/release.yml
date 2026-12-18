@@ -1,0 +1,119 @@
+name: Nightly Wheel
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      torch-version:
+        description: 'Torch version to test'
+        required: false
+        default: '2.13.0'
+      image:
+        description: 'Docker image'
+        required: false
+        default: ''
+      dtk_tag:
+        description: 'DTK tag'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  # CIUpload --record 上传前需查询关联 PR (只读)
+  pull-requests: read
+  # CIUpload --record 上报需读取 check-run 统计 (只读)
+  checks: read
+
+concurrency:
+  group: nightly-wheel-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-wheel:
+    name: Build wheel (torch ${{ matrix.torch-version }})
+    # 内网 devpi 与镜像仓库只在自托管 runner 可达
+    runs-on: hygon-build
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        torch-version: ${{ fromJson(inputs.torch-version != '' && format('["{0}"]', inputs.torch-version) || vars.TORCH_VERSIONS || '["2.13.0"]') }}
+    defaults:
+      run:
+        shell: bash
+    container:
+      image: ${{ inputs.image || vars.IMAGE }}
+
+    env:
+      PIP_INDEX_URL: ${{ vars.PIP_INDEX_URL }}
+      PIP_TRUSTED_HOST: ${{ vars.PIP_TRUSTED_HOST }}
+      DEVPI_URL: ${{ vars.DEVPI_URL }}
+      PYPI_URL: ${{ vars.PYPI_URL }}
+      DTK_VER: ${{ github.event.inputs.dtk_tag || '2704' }}
+      TORCH_VERSION: ${{ matrix.torch-version }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Install DTK and AICC
+        run: bash .github/scripts/hcu_llvm_installer.sh
+
+      - name: Install Python dependencies
+        run: |
+          source /opt/dtk/env.sh
+          cd "${GITHUB_WORKSPACE}"
+          pip3 install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple --trusted-host pypi.tuna.tsinghua.edu.cn
+          pip install "torch==${TORCH_VERSION}"
+          bash .github/scripts/install_with_torch.sh torchvision ${TORCH_VERSION}
+          bash .github/scripts/install_with_torch.sh triton ${TORCH_VERSION}
+          pip install numpy==2.1.0 pytest wheel cloudpickle expecttest
+          pip install auditwheel patchelf==0.17.2.4 ciupload
+
+      - name: Build wheel
+        run: |
+          bash .github/scripts/compile.sh > compile.log 2>&1
+          tail -n 100 compile.log
+
+      - name: Repair wheel
+        run: |
+          source /opt/dtk/env.sh
+          bash .github/scripts/repair_manylinux.sh
+          mkdir -p repair
+          LOCAL_VER="$(git rev-parse --short=6 HEAD)"
+          CIUpload REPAIR --dtk_version "${DTK_VER}" \
+            --torch_version "${TORCH_VERSION}" \
+            --git_commit "${LOCAL_VER}" \
+            --outputdir repair \
+            -f dist/*manylinux*.whl
+
+      - name: Upload nightly
+        env:
+          CIUPLOAD_PASSWORD: ${{ secrets.PYPI_PASSWORD }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "${GITHUB_EVENT_NAME}" != "workflow_dispatch" ]]; then
+            CIUpload NIGHTLY \
+              --devpi_url "${PYPI_URL}" \
+              --password "${CIUPLOAD_PASSWORD}" \
+              --dtk_version "${DTK_VER}" \
+              --record \
+              -f repair/*.whl
+          fi
+
+      - name: Upload wheels
+        uses: actions/upload-artifact@v4
+        with:
+          name: apex-manylinux-wheel-${{ matrix.torch-version }}
+          path: dist/*manylinux*.whl
+          if-no-files-found: error
+
+      # 容器 job 以 root 运行, 会在共享 workspace 留下 root 文件,
+      # 导致同机器上其他 job 的 checkout 失败; 跑完清掉
+      - name: 清理 workspace
+        if: always()
+        run: rm -rf "${GITHUB_WORKSPACE}"/* "${GITHUB_WORKSPACE}"/.[!.]* || true
