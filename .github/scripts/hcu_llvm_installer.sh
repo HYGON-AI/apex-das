@@ -110,8 +110,8 @@ elif [[ -n "$MAJOR" ]]; then
         exit 1
     fi
 else
-    # 默认: 版本号最高, 该版本内取日期最新
-    pick=$(sort -k2,2Vr -k1,1r /tmp/dtk_candidates.$$ | head -1)
+    # 默认: 版本号最高, 该版本内取日期最新（用 awk 读完管道，避免 pipefail 下 head -1 触发 sort SIGPIPE 141）
+    pick=$(sort -k2,2Vr -k1,1r /tmp/dtk_candidates.$$ | awk 'NR==1')
 fi
 rm -f /tmp/dtk_candidates.$$
 
