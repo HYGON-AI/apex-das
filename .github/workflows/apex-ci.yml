@@ -28,47 +28,37 @@ concurrency:
 
 permissions:
   contents: read
-  checks: write
 
 env:
   PIP_INDEX_URL: ${{ vars.PIP_INDEX_URL }}
   PIP_TRUSTED_HOST: ${{ vars.PIP_TRUSTED_HOST }}
   DEVPI_URL: ${{ vars.DEVPI_URL }}
-  TORCH_VERSION: ${{ inputs.torch-version || '2.13.0' }}
   REPORTS_DIR: ${{ github.workspace }}/reports
 
 jobs:
   build:
-    name: Build wheel
+    name: Build wheel (torch ${{ matrix.torch-version }})
     if: (github.event_name != 'pull_request_target' ||
         github.event.label.name == 'run-ci')
     runs-on: hygon-build
     timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        torch-version: ${{ fromJson(inputs.torch-version != '' && format('["{0}"]', inputs.torch-version) || vars.TORCH_VERSIONS || '["2.13.0"]') }}
+    env:
+      TORCH_VERSION: ${{ matrix.torch-version }}
     container:
       image: ${{ inputs.image || vars.IMAGE }}
     steps:
-      - name: Checkout base branch
+      - name: Checkout PR merge ref
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.base.ref || github.ref }}
-          fetch-depth: 0
+          # 直接检出 GitHub 生成的 PR 合并提交，确保 build 与 test 基于完全一致的代码树
+          ref: ${{ github.event.pull_request.merge_commit_sha || (github.event.pull_request.number && format('refs/pull/{0}/merge', github.event.pull_request.number)) || (inputs.pr-number != '' && format('refs/pull/{0}/merge', inputs.pr-number)) || github.sha }}
+          fetch-depth: 1
           # Keep the token out of .git/config so PR code cannot read it.
           persist-credentials: false
-
-      - name: Merge PR into base
-        if: github.event_name == 'pull_request_target' || inputs.pr-number != ''
-        env:
-          # Pass via env instead of inline ${{ }} so a manual input cannot inject shell commands.
-          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr-number }}
-          # The repo is private, so the fetch needs a token; pass it only to this one command so it never lands in .git/config.
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          auth=$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)
-          git -c http.extraheader="AUTHORIZATION: basic ${auth}" \
-                  fetch "https://github.com/${GITHUB_REPOSITORY}.git" "pull/${PR_NUMBER}/head:pr"
-          git merge --no-ff --no-edit pr
 
       - name: Install DTK and AICC
         shell: bash
@@ -90,7 +80,7 @@ jobs:
       - name: Build wheel
         shell: bash
         run: |
-          bash .github/scripts/compile.sh > compile.log 2>&1
+          bash .github/scripts/compile.sh
           tail -n 100 compile.log
 
       - name: Repair manylinux wheel
@@ -112,24 +102,31 @@ jobs:
       - name: Upload manylinux wheel
         uses: actions/upload-artifact@v4
         with:
-          name: apex-manylinux-wheel
+          name: apex-manylinux-wheel-${{ matrix.torch-version }}
           path: dist/*manylinux*.whl
           if-no-files-found: error
           retention-days: 30
 
   test:
-    name: Test wheel (hygon-bw1100-4card)
+    name: Test wheel (hygon-bw1100-4card, torch ${{ matrix.torch-version }})
     needs: build
     runs-on: hygon-bw1100-4card
     timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        torch-version: ${{ fromJson(inputs.torch-version != '' && format('["{0}"]', inputs.torch-version) || vars.TORCH_VERSIONS || '["2.13.0"]') }}
+    env:
+      TORCH_VERSION: ${{ matrix.torch-version }}
     container:
       image: ${{ inputs.image || vars.IMAGE }}
     steps:
-      - name: Checkout base branch
+      - name: Checkout PR merge ref
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.base.ref || github.ref }}
-          fetch-depth: 0
+          # 直接检出 GitHub 生成的 PR 合并提交，确保 build 与 test 基于完全一致的代码树
+          ref: ${{ github.event.pull_request.merge_commit_sha || (github.event.pull_request.number && format('refs/pull/{0}/merge', github.event.pull_request.number)) || (inputs.pr-number != '' && format('refs/pull/{0}/merge', inputs.pr-number)) || github.sha }}
+          fetch-depth: 1
           # Keep the token out of .git/config so PR code cannot read it.
           persist-credentials: false
 
@@ -138,21 +135,6 @@ jobs:
         run: |
           echo "WORK_SPACE=${GITHUB_WORKSPACE}" >> "$GITHUB_ENV"
           echo "REPORTS_DIR=${GITHUB_WORKSPACE}/reports" >> "$GITHUB_ENV"
-
-      - name: Merge PR into base
-        if: github.event_name == 'pull_request_target' || inputs.pr-number != ''
-        env:
-          # Pass via env instead of inline ${{ }} so a manual input cannot inject shell commands.
-          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr-number }}
-          # The repo is private, so the fetch needs a token; pass it only to this one command so it never lands in .git/config.
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          auth=$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)
-          git -c http.extraheader="AUTHORIZATION: basic ${auth}" \
-                  fetch "https://github.com/${GITHUB_REPOSITORY}.git" "pull/${PR_NUMBER}/head:pr"
-          git merge --no-ff --no-edit pr
 
       - name: Install DTK and AICC
         shell: bash
@@ -175,7 +157,7 @@ jobs:
       - name: Download wheel
         uses: actions/download-artifact@v4
         with:
-          name: apex-manylinux-wheel
+          name: apex-manylinux-wheel-${{ matrix.torch-version }}
           path: dist
 
       - name: Install and verify wheel
@@ -199,24 +181,42 @@ jobs:
           bash .github/scripts/test.sh
           test_exit=$?
           set -e
-          python3 .github/scripts/parse_apex_log_to_junit.py "${LOG}" -o "${REPORTS_DIR}/apex_test_junit.xml" || true
+          python3 .github/scripts/parse_apex_log_to_junit.py "${LOG}" -o "${REPORTS_DIR}/apex_test_junit-${{ matrix.torch-version }}.xml" || true
           exit "${test_exit}"
 
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: apex-test-reports-4card
+          name: apex-test-reports-4card-${{ matrix.torch-version }}
           path: |
-            reports/apex_test_junit.xml
+            reports/apex_test_junit-${{ matrix.torch-version }}.xml
             reports/apex_test.log
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Publish unit test report
-        if: always()
-        uses: dorny/test-reporter@v2
+  report:
+    name: Publish test results
+    needs: test
+    if: always() && (needs.test.result == 'success' || needs.test.result == 'failure')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      checks: write
+      pull-requests: write
+    steps:
+      - name: Download test reports
+        uses: actions/download-artifact@v4
         with:
-          name: Apex unit tests (hygon-bw1100-4card)
-          path: reports/apex_test_junit.xml
-          reporter: java-junit
+          pattern: apex-test-reports-4card-*
+          merge-multiple: true
+          path: reports
+
+      - name: Publish unit test results
+        uses: EnricoMi/publish-unit-test-result-action@v2
+        with:
+          files: reports/*.xml
+          comment_title: PR 测试结果
+          check_name: 单元测试结果
+
