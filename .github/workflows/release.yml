@@ -76,8 +76,7 @@ jobs:
 
       - name: Build wheel
         run: |
-          bash .github/scripts/compile.sh > compile.log 2>&1
-          tail -n 100 compile.log
+          bash .github/scripts/compile.sh
 
       - name: Repair wheel
         run: |
