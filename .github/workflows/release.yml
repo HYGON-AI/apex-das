@@ -34,7 +34,7 @@ jobs:
   build-wheel:
     name: Build wheel (torch ${{ matrix.torch-version }})
     # 内网 devpi 与镜像仓库只在自托管 runner 可达
-    runs-on: hygon-build
+    runs-on: hygon-bw1100-1card
     timeout-minutes: 120
     strategy:
       fail-fast: false

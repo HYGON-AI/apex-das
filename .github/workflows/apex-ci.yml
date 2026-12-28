@@ -81,7 +81,6 @@ jobs:
         shell: bash
         run: |
           bash .github/scripts/compile.sh
-          tail -n 100 compile.log
 
       - name: Repair manylinux wheel
         shell: bash
