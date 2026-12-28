@@ -40,7 +40,7 @@ jobs:
     name: Build wheel (torch ${{ matrix.torch-version }})
     if: (github.event_name != 'pull_request_target' ||
         github.event.label.name == 'run-ci')
-    runs-on: hygon-build
+    runs-on: hygon-bw1100-1card
     timeout-minutes: 180
     strategy:
       fail-fast: false
