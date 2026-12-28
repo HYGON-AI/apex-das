@@ -256,6 +256,16 @@ if "--distributed_adam" in sys.argv or "--cuda_ext" in sys.argv:
     else:
         nvcc_args_adam = ['-O3', '--use_fast_math'] + version_dependent_macros
         hipcc_args_adam = ['-O3'] + version_dependent_macros
+        if IS_ROCM_PYTORCH:
+            # Work around a DTK 27.04 instruction selection failure in DistAdamFunctor on gfx938.
+            adam_targets = set(os.getenv('PYTORCH_ROCM_ARCH', '').replace(';', ' ').split())
+            gfx938_targets = {arch for arch in adam_targets if arch.split(':', 1)[0] == 'gfx938'}
+            if gfx938_targets and gfx938_targets == adam_targets:
+                hipcc_args_adam += ['-Xclang=-target-feature', '-Xclang=-hcu-cvt-pk-f16-f32-inst']
+            elif gfx938_targets:
+                # DTK 27.04 rejects -Xclang under -Xarch. Disable SLP only for gfx938.
+                for arch in sorted(gfx938_targets):
+                    hipcc_args_adam += [f'-Xarch_{arch}', '-fno-slp-vectorize']
         ext_modules.append(
             CUDAExtension(name='distributed_adam_cuda',
                           sources=['apex/contrib/csrc/optimizers/multi_tensor_distopt_adam.cpp',
